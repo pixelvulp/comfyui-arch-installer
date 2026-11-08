@@ -20,7 +20,7 @@ A one-click, GUI-driven installer for [ComfyUI](https://github.com/comfyanonymou
 ## Usage
 
 ```bash
-https://github.com/queenoffiends/comfyui-arch-installer.git
+https://github.com/pixelvulp/comfyui-arch-installer.git
 cd /path/to/install/dir/ComfyUI/
 chmod +x install_comfyui.sh
 ./install_comfyui.sh
