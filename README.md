@@ -20,7 +20,7 @@ Installation
 Open your terminal and run the following commands:
 
 ```bash
- git clone https://github.com/pixelvulp/comfyui-arch-installer/.git
+ git clone https://github.com/pixelvulp/comfyui-installer.git
  cd comfyui-arch-installer
  chmod +x install.sh
  sudo ./install.sh
