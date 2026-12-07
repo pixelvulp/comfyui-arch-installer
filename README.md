@@ -1,25 +1,34 @@
-ComfyUI Installer
-A streamlined installer script for ComfyUI on Arch Linux, specifically designed to handle the PyTorch AVX2 compatibility issue on older hardware.
-Features
+# ComfyUI Installer
+
+# A streamlined installer script for ComfyUI on Arch Linux, specifically designed to handle the PyTorch AVX2 compatibility issue on older hardware.
+
+## Features
+
 One-Step Installation: Installs ComfyUI and all necessary dependencies #via a single command.
 
 AVX2 Patching: Automatically patches PyTorch to disable AVX2 requirements, allowing it to run on older CPUs that lack AVX2 support.
 
-Prerequisites
+## Prerequisites
+
 OS: most linux distros work fine but is tested on arch and void.
 
 Hardware: Older CPUs (pre-AVX2) will benefit most, but it works on modern hardware too.
 
 Git: Ensure git is installed.
 
-Installation
+## Installation
+
 Open your terminal and run the following commands:
 
+```
 git clone https://github.com/pixelvulp/comfyui-arch-installer.git
 cd comfyui-installer
 chmod +x install_comfyui.sh
 sudo ./install_comfyui.sh
-Troubleshooting
+```
+
+## Troubleshooting
+
 PyTorch Import Errors: Ensure your system libraries are up-to-date
 
 Permission Denied: Make sure you are using sudo for the installation step.
