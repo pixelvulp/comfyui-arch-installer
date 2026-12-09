@@ -1,3 +1,5 @@
+# Github is no longer my primary. my primary will be on codeberg. I will still update my Github repos, however, my priority is on codeberg.
+
 # ComfyUI Installer
 
 # A streamlined installer script for ComfyUI on Arch Linux, specifically designed to handle the PyTorch AVX2 compatibility issue on older hardware.
