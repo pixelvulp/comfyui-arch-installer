@@ -1,4 +1,4 @@
-# Github is no longer my primary. my primary will be on codeberg. I will still update my Github repos, however, my priority is on codeberg.
+Github is no longer primary. my primary will be on codeberg. I wiIl still update my Github repos, however, my priority is on codeberg.
 
 # ComfyUI Installer
 
