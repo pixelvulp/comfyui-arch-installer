@@ -1,92 +1,127 @@
-#!/bin/bash
+#!/usr/bin/env vixen
+# ==============================================================================
+# ComfyUI GUI Installer for Arch Linux (Vixen Edition)
+# A rewrite of install_comfyui.sh in the Vixen scripting language.
+# Run with: vixen install_comfyui.vix
+# ==============================================================================
 
-# ==============================================================================
-# ComfyUI GUI Installer for Arch Linux (Fish Shell Edition)
-# ==============================================================================
+let log = "/tmp/comfyui_install.log"
+write_file(log, "")
 
 # 1. Dependency Check
-if grep -q avx /proc/cpuinfo; then
-    echo "AVX supported"
-    NEEDS_KORNIA_FIX=false
-else
-    echo "No AVX detected - kornia workaround will be applied automatically after install"
-    NEEDS_KORNIA_FIX=true
-fi
+let needs_kornia_fix = false
+if run("grep -q avx /proc/cpuinfo").ok {
+    print("AVX supported")
+} else {
+    print("No AVX detected - kornia workaround will be applied automatically after install")
+    needs_kornia_fix = true
+}
 
-MISSING_PKGS=""
-for pkg in zenity git python; do 2>/dev/null
-    if ! command -v "$pkg" &> /dev/null; then
-        MISSING_PKGS="$MISSING_PKGS $pkg"
-    fi
-done
-
-if [ -n "$MISSING_PKGS" ]; then
-    echo "Missing dependencies detected:$MISSING_PKGS"
-    echo "Requesting sudo privileges to install them via pacman..."
-    sudo pacman -S --noconfirm $MISSING_PKGS || {
-        echo "Failed to install dependencies. Exiting."
-        exit 1
+let missing = []
+for pkg in ["zenity", "git", "python"] {
+    if not run("command -v {pkg}").ok {
+        missing.push(pkg)
     }
-fi
+}
+
+if len(missing) > 0 {
+    let pkgs = join(missing, " ")
+    print("Missing dependencies detected: {pkgs}")
+    print("Requesting sudo privileges to install them via pacman...")
+    if exec("sudo pacman -S --noconfirm {pkgs}") != 0 {
+        print("Failed to install dependencies. Exiting.")
+        exit(1)
+    }
+}
 
 # 2. Welcome & Directory Selection
-zenity --info --title="ComfyUI Installer" --text="Welcome to the ComfyUI Installer.\n\nClick OK to select your installation directory." --width=400 2>/dev/null
-INSTALL_DIR=$(zenity --file-selection --directory --title="Choose Installation Directory" --filename="$HOME/") 2>/dev/null
-if [ -z "$INSTALL_DIR" ]; then exit 0; fi
+run("zenity --info --title='ComfyUI Installer' --text='Welcome to the ComfyUI Installer.\n\nClick OK to select your installation directory.' --width=400 2>/dev/null")
+
+let install_dir = run("zenity --file-selection --directory --title='Choose Installation Directory' --filename=\"$HOME/\" 2>/dev/null").out.trim()
+if install_dir == "" {
+    exit(0)
+}
 
 # 3. GPU Configuration
-GPU_TYPE=$(zenity --list --title="Select GPU Type" --text="Which GPU do you have?" \ 2>/dev/null
-    --radiolist --column="Select" --column="GPU" \
-    TRUE "NVIDIA" \
-    FALSE "AMD" \
-    FALSE "CPU Only" \
-    --width=400 --height=250)
-if [ -z "$GPU_TYPE" ]; then exit 0; fi
+let gpu = run("zenity --list --title='Select GPU Type' --text='Which GPU do you have?' --radiolist --column='Select' --column='GPU' TRUE 'NVIDIA' FALSE 'AMD' FALSE 'CPU Only' --width=400 --height=250 2>/dev/null").out.trim()
+if gpu == "" {
+    exit(0)
+}
 
-LOG_FILE="/tmp/comfyui_install.log"
-> "$LOG_FILE"
+# 4. Installation Process (with a live progress dialog)
+# The fifo feeds the progress dialog. The `exec 3<>` holder keeps the fifo open
+# from both sides, so the dialog sees no EOF until it reaches 100%.
+let fifo = "/tmp/comfyui_install_progress.fifo"
+run("rm -f {fifo}; mkfifo {fifo}")
+let zpid = run("sh -c 'exec 3<> {fifo}; exec zenity --progress --title=\"ComfyUI Installer\" --percentage=0 --auto-close < {fifo}' > /dev/null 2>&1 & echo $!").out.trim()
 
-# 4. Installation Process
-(
-    echo "10"
-    echo "# Cloning ComfyUI repository..."
-    git clone https://github.com/comfyanonymous/ComfyUI.git "$INSTALL_DIR/ComfyUI" >> "$LOG_FILE" 2>&1 || exit 1
+fn progress(pct, msg) {
+    run("echo '{pct}' > {fifo}")
+    run("echo '# {msg}' > {fifo}")
+}
 
-    echo "30"
-    echo "# Creating Python virtual environment..."
-    cd "$INSTALL_DIR/ComfyUI" || exit 1
+fn abort(msg) {
+    run("kill {zpid} 2>/dev/null")
+    run("rm -f {fifo}")
+    run("zenity --error --title='ComfyUI Installer' --text='{msg}\n\nSee the log for details: {log}' --width=400 2>/dev/null")
+    exit(1)
+}
 
-    # Use python3.12 if available (to fix Arch PyTorch 2.8.0 issues), otherwise use default python
-    if command -v python3.12 &> /dev/null; then
-        python3.12 -m venv venv >> "$LOG_FILE" 2>&1 || exit 1
-    else
-        python -m venv venv >> "$LOG_FILE" 2>&1 || exit 1
-    fi
+progress(10, "Cloning ComfyUI repository...")
+if not run("git clone https://github.com/comfyanonymous/ComfyUI.git {install_dir}/ComfyUI >> {log} 2>&1").ok {
+    abort("Failed to clone the ComfyUI repository.")
+}
 
-    echo "40"
-    echo "# Activating virtual environment..."
-    source venv/bin/activate.fish || exit 1
+progress(30, "Creating Python virtual environment...")
 
-    echo "50"
-    echo "# Installing PyTorch for $GPU_TYPE (This will take a while)..."
-    if [ "$GPU_TYPE" == "NVIDIA" ]; then
-        pip install torch torchvision torchaudio >> "$LOG_FILE" 2>&1 || exit 1
-    elif [ "$GPU_TYPE" == "AMD" ]; then
-        pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/rocm6.1 >> "$LOG_FILE" 2>&1 || exit 1
-    else
-        pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu >> "$LOG_FILE" 2>&1 || exit 1
-    fi
+# Use python3.12 if available (to fix Arch PyTorch 2.8.0 issues), otherwise default python
+let py = "python"
+if run("command -v python3.12").ok {
+    py = "python3.12"
+}
+if not run("{py} -m venv {install_dir}/ComfyUI/venv >> {log} 2>&1").ok {
+    abort("Failed to create the Python virtual environment.")
+}
 
-    echo "80"
-    echo "# Installing ComfyUI dependencies..."
-    pip install -r requirements.txt >> "$LOG_FILE" 2>&1 || exit 1
+progress(40, "Activating virtual environment...")
+setenv("PATH", "{install_dir}/ComfyUI/venv/bin:" + env("PATH"))
 
-    if [ "$NEEDS_KORNIA_FIX" = true ]; then
-        echo "90"
-        echo "# No AVX detected - removing kornia (workaround)..."
-        pip uninstall -y kornia kornia_rs >> "$LOG_FILE" 2>&1
-    fi
+progress(50, "Installing PyTorch for {gpu} (This will take a while)...")
+let torch_cmd = "pip install torch torchvision torchaudio"
+if gpu == "AMD" {
+    torch_cmd += " --index-url https://download.pytorch.org/whl/rocm6.1"
+} else if gpu == "CPU Only" {
+    torch_cmd += " --index-url https://download.pytorch.org/whl/cpu"
+}
+if not run("{torch_cmd} >> {log} 2>&1").ok {
+    abort("Failed to install PyTorch.")
+}
 
-    echo "95"
-    echo "# Creating Fish launch script..."
-    LAUNCH_SCRIPT="$INSTALL_DIR/ComfyUI/run_comfyui.fish"
+progress(80, "Installing ComfyUI dependencies...")
+if not run("pip install -r {install_dir}/ComfyUI/requirements.txt >> {log} 2>&1").ok {
+    abort("Failed to install the ComfyUI dependencies.")
+}
+
+if needs_kornia_fix {
+    progress(90, "No AVX detected - removing kornia (workaround)...")
+    run("pip uninstall -y kornia kornia_rs >> {log} 2>&1")
+}
+
+progress(95, "Creating Fish launch script...")
+let launch = "{install_dir}/ComfyUI/run_comfyui.fish"
+write_file(launch, join([
+    "#!/usr/bin/env fish",
+    "",
+    "cd \"{install_dir}/ComfyUI\"",
+    "source venv/bin/activate.fish",
+    "python main.py",
+], "\n") + "\n")
+run("chmod +x {launch}")
+
+progress(100, "Installation complete!")
+sleep(0.5)
+run("rm -f {fifo}")
+
+run("zenity --info --title='ComfyUI Installer' --text='Installation complete!\n\nComfyUI is installed at: {install_dir}/ComfyUI\n\nLaunch it with:\n{launch}' --width=400 2>/dev/null")
+print("ComfyUI installed at {install_dir}/ComfyUI")
+print("Launch it with: {launch}")
