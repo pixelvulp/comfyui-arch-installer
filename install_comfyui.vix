@@ -56,8 +56,7 @@ run("rm -f {fifo}; mkfifo {fifo}")
 let zpid = run("sh -c 'exec 3<> {fifo}; exec zenity --progress --title=\"ComfyUI Installer\" --percentage=0 --auto-close < {fifo}' > /dev/null 2>&1 & echo $!").out.trim()
 
 fn progress(pct, msg) {
-    run("echo '{pct}' > {fifo}")
-    run("echo '# {msg}' > {fifo}")
+     run("printf '%s\\n# %s\\n' '{pct}' '{msg}' 1<> {fifo}")
 }
 
 fn abort(msg) {
