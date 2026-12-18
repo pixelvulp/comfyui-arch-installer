@@ -36,3 +36,6 @@ PyTorch Import Errors: Ensure your system libraries are up-to-date
 Permission Denied: Make sure you are using sudo for the installation step.
 
 Missing Dependencies: The script attempts to install missing packages automatically.
+
+## Disclaimer
+gfx803 users: ROCm 6.4 may need HSA_OVERRIDE_GFX_VERSION=10.3.0 — see ComfyUI docs
