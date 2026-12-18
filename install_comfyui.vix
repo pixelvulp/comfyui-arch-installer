@@ -12,7 +12,7 @@ let needs_kornia_fix = false
 if run("grep -q avx2 /proc/cpuinfo").ok {
     print("AVX 2 supported")
 } else {
-    print("No AVX detected - kornia workaround will be applied automatically after install")
+    print("No AVX 2 detected - kornia workaround will be applied automatically after install")
     needs_kornia_fix = true
 }
 let missing = []
@@ -57,7 +57,7 @@ fn abort(msg) {
     exit(1)
 }
 progress(10, "Cloning ComfyUI repository...")
-if not run("git clone https://github.com/comfyanonymous/ComfyUI.git {install_dir}/ComfyUI >> {log} 2>&1").ok {
+if not run("git clone https://github.com/comfyanonymous/ComfyUI.git \"{install_dir}/ComfyUI\" >> {log} 2>&1").ok {
     abort("Failed to clone the ComfyUI repository.")
 }
 progress(30, "Creating Python virtual environment...")
@@ -66,7 +66,7 @@ let py = "python"
 if run("command -v python3.12").ok {
     py = "python3.12"
 }
-if not run("{py} -m venv {install_dir}/ComfyUI/venv >> {log} 2>&1").ok {
+if not run("{py} -m venv \"{install_dir}/ComfyUI/venv\" >> {log} 2>&1").ok {
     abort("Failed to create the Python virtual environment.")
 }
 progress(40, "Activating virtual environment...")
@@ -82,11 +82,11 @@ if not run("{torch_cmd} >> {log} 2>&1").ok {
     abort("Failed to install PyTorch.")
 }
 progress(80, "Installing ComfyUI dependencies...")
-if not run("pip install -r {install_dir}/ComfyUI/requirements.txt >> {log} 2>&1").ok {
+if not run("pip install -r \"{install_dir}/ComfyUI/requirements.txt\" >> {log} 2>&1").ok {
     abort("Failed to install the ComfyUI dependencies.")
 }
 if needs_kornia_fix {
-    progress(90, "No AVX detected - removing kornia (workaround)...")
+    progress(90, "No AVX2 detected - removing kornia (workaround)...")
     run("pip uninstall -y kornia kornia_rs >> {log} 2>&1")
 }
 progress(95, "Creating Fish launch script...")
@@ -98,7 +98,7 @@ write_file(launch, join([
     "source venv/bin/activate.fish",
     "python main.py",
 ], "\n") + "\n")
-run("chmod +x {launch}")
+run("chmod +x \"{launch}\"")
 progress(100, "Installation complete!")
 sleep(0.5)
 run("rm -f {fifo}")
