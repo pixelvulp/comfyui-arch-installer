@@ -9,8 +9,8 @@ let log = "/tmp/comfyui_install.log"
 write_file(log, "")
 # 1. Dependency Check
 let needs_kornia_fix = false
-if run("grep -q avx /proc/cpuinfo").ok {
-    print("AVX supported")
+if run("grep -q avx2 /proc/cpuinfo").ok {
+    print("AVX 2 supported")
 } else {
     print("No AVX detected - kornia workaround will be applied automatically after install")
     needs_kornia_fix = true
